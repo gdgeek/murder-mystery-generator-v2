@@ -1,0 +1,127 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Stage1Output",
+  "description": "Stage 1 输出 - 背景内容生成（角色、世界观、核心诡计）",
+  "type": "object",
+  "required": ["characters", "worldview", "coreTrick", "murdererIndex"],
+  "properties": {
+    "characters": {
+      "type": "array",
+      "description": "恰好4个角色",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/definitions/Character"
+      }
+    },
+    "worldview": {
+      "$ref": "#/definitions/Worldview"
+    },
+    "coreTrick": {
+      "$ref": "#/definitions/CoreTrick"
+    },
+    "murdererIndex": {
+      "type": "integer",
+      "description": "0-3，指向 characters 数组中的凶手",
+      "minimum": 0,
+      "maximum": 3
+    }
+  },
+  "definitions": {
+    "Character": {
+      "type": "object",
+      "required": ["id", "name", "zodiac", "bloodType", "personality", "appearance", "mbti"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "UUID，每次生成唯一标识"
+        },
+        "name": {
+          "type": "string"
+        },
+        "zodiac": {
+          "type": "string",
+          "description": "星座"
+        },
+        "bloodType": {
+          "type": "string",
+          "enum": ["A", "B", "AB", "O"]
+        },
+        "personality": {
+          "type": "string",
+          "description": "性格描述"
+        },
+        "appearance": {
+          "type": "string",
+          "description": "相貌描述"
+        },
+        "mbti": {
+          "type": "string",
+          "enum": [
+            "INTJ", "INTP", "ENTJ", "ENTP",
+            "INFJ", "INFP", "ENFJ", "ENFP",
+            "ISTJ", "ISFJ", "ESTJ", "ESFJ",
+            "ISTP", "ISFP", "ESTP", "ESFP"
+          ]
+        }
+      }
+    },
+    "Worldview": {
+      "type": "object",
+      "required": ["era", "location", "socialContext", "scriptStyle"],
+      "properties": {
+        "era": {
+          "type": "string",
+          "description": "时代背景"
+        },
+        "location": {
+          "type": "string",
+          "description": "地点设定"
+        },
+        "socialContext": {
+          "type": "string",
+          "description": "社会环境描述"
+        },
+        "scriptStyle": {
+          "type": "string",
+          "enum": ["DETECTIVE", "DRAMA", "DISCOVER", "DESTINY", "DREAM", "DIMENSION", "DEATH"],
+          "description": "叙事风格"
+        }
+      }
+    },
+    "CoreTrick": {
+      "type": "object",
+      "required": ["trickType", "method", "motive", "evidenceChain"],
+      "properties": {
+        "trickType": {
+          "type": "string",
+          "enum": [
+            "Locked_Room",
+            "Alibi_Trick",
+            "Poison",
+            "Disguise",
+            "Psychological_Trick",
+            "Mechanical_Trick",
+            "Clock_Trick",
+            "Double_Trick"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "description": "作案手法"
+        },
+        "motive": {
+          "type": "string",
+          "description": "作案动机"
+        },
+        "evidenceChain": {
+          "type": "array",
+          "description": "关键证据链（有序）",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

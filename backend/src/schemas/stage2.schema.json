@@ -1,0 +1,216 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Stage2Output",
+  "description": "Stage 2 输出 - 游戏框架生成（阵营博弈玩法）",
+  "type": "object",
+  "required": ["gameStructure"],
+  "properties": {
+    "gameStructure": {
+      "$ref": "#/definitions/GameStructure"
+    }
+  },
+  "definitions": {
+    "GameStructure": {
+      "type": "object",
+      "required": ["prologue", "act1", "act2", "act3", "epilogue"],
+      "properties": {
+        "prologue": {
+          "$ref": "#/definitions/Prologue"
+        },
+        "act1": {
+          "$ref": "#/definitions/Act"
+        },
+        "act2": {
+          "$ref": "#/definitions/BranchedAct"
+        },
+        "act3": {
+          "$ref": "#/definitions/BranchedAct"
+        },
+        "epilogue": {
+          "$ref": "#/definitions/Epilogue"
+        }
+      }
+    },
+    "Prologue": {
+      "type": "object",
+      "required": ["backgroundText"],
+      "properties": {
+        "backgroundText": {
+          "type": "string",
+          "description": "世界观与角色背景，仅阅读"
+        }
+      }
+    },
+    "Act": {
+      "type": "object",
+      "required": ["actNumber", "narrative", "choiceQuestions", "actVote"],
+      "properties": {
+        "actNumber": {
+          "type": "integer",
+          "const": 1
+        },
+        "narrative": {
+          "type": "string",
+          "description": "剧情文本"
+        },
+        "choiceQuestions": {
+          "type": "array",
+          "description": "至少2道，最后一道为 BranchingQuestion",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/definitions/ChoiceQuestion"
+          }
+        },
+        "actVote": {
+          "$ref": "#/definitions/ActVote"
+        }
+      }
+    },
+    "BranchedAct": {
+      "type": "object",
+      "required": ["actNumber", "branches"],
+      "properties": {
+        "actNumber": {
+          "type": "integer",
+          "enum": [2, 3]
+        },
+        "branches": {
+          "type": "array",
+          "description": "至少2个分支",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/definitions/Branch"
+          }
+        }
+      }
+    },
+    "Branch": {
+      "type": "object",
+      "required": ["branchId", "branchCondition", "narrative", "clueDistribution", "choiceQuestions", "actVote"],
+      "properties": {
+        "branchId": {
+          "type": "string"
+        },
+        "branchCondition": {
+          "$ref": "#/definitions/BranchCondition"
+        },
+        "narrative": {
+          "type": "string"
+        },
+        "clueDistribution": {
+          "type": "array",
+          "description": "本幕分发的线索卡 ID 列表",
+          "items": {
+            "type": "string"
+          }
+        },
+        "choiceQuestions": {
+          "type": "array",
+          "description": "至少2道",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/definitions/ChoiceQuestion"
+          }
+        },
+        "actVote": {
+          "$ref": "#/definitions/ActVote"
+        }
+      }
+    },
+    "BranchCondition": {
+      "type": "object",
+      "required": ["previousActNumber", "requiredVoteResult"],
+      "properties": {
+        "previousActNumber": {
+          "type": "integer",
+          "enum": [1, 2]
+        },
+        "requiredVoteResult": {
+          "type": "string",
+          "description": "描述触发此分支所需的投票结果"
+        }
+      }
+    },
+    "ChoiceQuestion": {
+      "type": "object",
+      "required": ["id", "questionText", "options", "correctAnswer", "explanation", "isBranchingQuestion", "scoreValue"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "questionText": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "description": "通常4个选项",
+          "items": {
+            "type": "string"
+          }
+        },
+        "correctAnswer": {
+          "type": "string",
+          "description": "正确选项"
+        },
+        "explanation": {
+          "type": "string",
+          "description": "答案解析"
+        },
+        "isBranchingQuestion": {
+          "type": "boolean"
+        },
+        "scoreValue": {
+          "type": "number",
+          "description": "通常为1"
+        }
+      }
+    },
+    "ActVote": {
+      "type": "object",
+      "required": ["prompt", "isFinalVote"],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "description": "投票提示文本"
+        },
+        "isFinalVote": {
+          "type": "boolean",
+          "description": "第三幕为 true"
+        }
+      }
+    },
+    "Epilogue": {
+      "type": "object",
+      "required": ["endings"],
+      "properties": {
+        "endings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Ending"
+          }
+        }
+      }
+    },
+    "Ending": {
+      "type": "object",
+      "required": ["endingId", "endingType", "triggerPath", "narrativeText"],
+      "properties": {
+        "endingId": {
+          "type": "string"
+        },
+        "endingType": {
+          "type": "string",
+          "enum": ["Murderer_Escapes", "Innocents_Win", "Partial_Truth"]
+        },
+        "triggerPath": {
+          "type": "string",
+          "description": "描述触发此结局的选择路径"
+        },
+        "narrativeText": {
+          "type": "string",
+          "description": "结局故事文本"
+        }
+      }
+    }
+  }
+}

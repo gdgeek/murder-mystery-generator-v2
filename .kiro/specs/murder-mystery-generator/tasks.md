@@ -1,0 +1,406 @@
+# Implementation Plan: Murder Mystery Generator
+
+## Overview
+
+基于渲染管线架构的剧本杀自动生成系统。实现顺序：基础设施层（LLM + DB） → 管线引擎层 → Stage 实现层 → 插件层 → API 层 → 前端层。后端使用 Node.js + TypeScript + Express，前端使用 Vue 3 + TypeScript + Element Plus，数据库使用关系型数据库（characters / scripts / character_experiences 三张表）。所有 ID 使用 UUID 格式。
+
+## Tasks
+
+- [x] 1. 项目初始化与基础类型定义
+  - [x] 1.1 初始化后端项目结构
+    - 创建 `backend/` 目录，初始化 `package.json`，安装 express、typescript、uuid、zod/ajv（JSON Schema 校验）等依赖
+    - 配置 `tsconfig.json`，启用 strict 模式
+    - 创建 `backend/src/` 下的目录结构：`llm/`、`framework/`、`pipeline/`、`stages/`、`plugins/`、`tricks/`、`styles/`、`schemas/`、`db/`、`api/`
+    - _Requirements: 1.1, 10.2_
+  - [x] 1.2 定义所有核心类型与枚举
+    - 在 `backend/src/types/` 下创建类型文件，定义：`ScriptStyle` 枚举（7种风格）、`GameplayMode` 枚举、`TrickType` 联合类型、`EndingType` 联合类型、`MBTIType` 联合类型
+    - 定义 `Character`、`Worldview`（含 `scriptStyle` 字段）、`CoreTrick` 接口
+    - 定义 `GameStructure`、`Prologue`、`Act`、`BranchedAct`、`Branch`、`BranchCondition`、`ChoiceQuestion`、`ActVote`、`Epilogue`、`Ending` 接口
+    - 定义 `DMManual`、`PlayerManual`、`ClueCard`、`BranchSummary`、`ClueDetail`、`QuestionAnswer` 接口
+    - 定义 `PlayerInput`、`Stage1Output`、`Stage2Input`、`Stage2Output`、`Stage3Input`、`Stage3Output`、`FinalOutput` 接口
+    - 定义 `ReviewDecision`、`ReviewRecord`、`ReviewGateMode`、`ReviewGateResult` 接口
+    - 定义 `GameplayModeConfig` 接口和 `FACTION_BATTLE_CONFIG` 常量
+    - 定义数据库记录类型：`CharacterRecord`、`ScriptRecord`、`CharacterExperience`
+    - Character.id 使用 UUID，Character 不包含 faction 等剧本相关字段（这些在 CharacterExperience 中）
+    - _Requirements: 3.2, 4.2, 5.3, 5.4, 5.5, 5.6, 12.2, 13.1, 15.7, 17.2_
+  - [x] 1.3 创建 JSON Schema 定义文件
+    - 在 `backend/src/schemas/` 下创建 `stage1.schema.json`、`stage2.schema.json`、`stage3.schema.json`、`final-output.schema.json`
+    - 每个 Schema 对应 Stage_Interface 的输入/输出契约
+    - _Requirements: 10.2, 13.2, 13.3_
+
+- [x] 2. Checkpoint - 确保类型定义编译通过
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 3. LLM 客户端与 Generation Framework
+  - [x] 3.1 实现 LLM_Client 接口与 Provider
+    - 创建 `backend/src/llm/LLMClient.ts`，定义 `LLMClient` 接口（`complete`、`stream` 方法）、`LLMRequest`、`LLMResponse` 类型
+    - 创建 `backend/src/llm/providers/OpenAIProvider.ts`，实现 OpenAI 适配器
+    - 创建 `backend/src/llm/providers/AnthropicProvider.ts`，实现 Anthropic 适配器
+    - _Requirements: 1.1, 1.4_
+  - [x] 3.2 实现 Generation_Framework
+    - 创建 `backend/src/framework/PromptTemplate.ts`，实现 Prompt 模板引擎（接受模板字符串 + 变量字典，输出最终 Prompt）
+    - 创建 `backend/src/framework/GenerationFramework.ts`，实现 `GenerationFramework` 接口
+    - 实现 `generate<T>` 方法：调用 LLM_Client → 解析响应为结构化数据 → JSON Schema 校验 → 不符合时重试（默认3次）
+    - 支持流式输出模式（`streaming: true` 时通过 `onChunk` 回调逐步传递）
+    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
+  - [ ]* 3.3 编写 Generation_Framework 单元测试
+    - 测试 Prompt 模板变量替换
+    - 测试 JSON Schema 校验失败时的重试逻辑
+    - 测试重试耗尽后返回错误
+    - _Requirements: 1.3, 1.5_
+
+- [x] 4. 数据库层实现
+  - [x] 4.1 创建数据库 Schema
+    - 创建 `backend/src/db/schema.sql`，定义 `characters`、`scripts`、`character_experiences` 三张表
+    - `characters` 表：`character_id` (UUID PK)、`name`、`zodiac`、`blood_type`、`personality`、`appearance`、`mbti`、`created_at`
+    - `scripts` 表：`script_id` (UUID PK)、`final_output` (JSONB)、`script_style`、`trick_type`、`diversity_seed`、`created_at`
+    - `character_experiences` 表：`experience_id` (UUID PK)、`character_id` (FK)、`script_id` (FK)、`faction`、`information_fragments` (JSON)、`deception_strategies` (JSON)、`created_at`
+    - _Requirements: 15.1, 15.7, 16.1, 16.2, 17.1, 17.2_
+  - [x] 4.2 实现 CharacterRepository
+    - 创建 `backend/src/db/CharacterRepository.ts`
+    - 实现 `save`、`saveMany`、`findById`、`findByFilter`（支持 mbti/zodiac/bloodType 过滤）
+    - 实现 `saveExperience`、`saveExperiences`、`findExperiencesByCharacterId`、`findExperiencesByScriptId`
+    - _Requirements: 15.1, 15.2, 15.7, 17.1, 17.3, 17.4_
+  - [x] 4.3 实现 ScriptRepository
+    - 创建 `backend/src/db/ScriptRepository.ts`
+    - 实现 `save`、`findById`、`findByFilter`（支持 scriptStyle/trickType/时间范围过滤）
+    - _Requirements: 16.1, 16.2, 16.3, 16.4_
+  - [ ]* 4.4 编写 Repository 单元测试
+    - 测试 CharacterRepository 的 CRUD 和过滤查询
+    - 测试 ScriptRepository 的 CRUD 和过滤查询
+    - 测试 CharacterExperience 的关联查询
+    - _Requirements: 15.2, 16.3, 17.3, 17.4_
+
+- [ ] 5. Checkpoint - 确保基础设施层编译通过并测试通过
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 6. 管线引擎核心（Pipeline Engine）
+  - [x] 6.1 实现 StageInterface 与 PluginInterface
+    - 创建 `backend/src/pipeline/StageInterface.ts`，定义 `StageInterface<TInput, TOutput>` 泛型接口（`inputSchema`、`outputSchema`、`execute`）
+    - 定义 `GameplayStageInterface extends StageInterface<Stage2Input, Stage2Output>`，额外暴露 `gameplayConfig: GameplayModeConfig`
+    - 创建 `backend/src/pipeline/PluginInterface.ts`，定义 `PluginInterface<T>`（`id`、`enabled`、`process`）
+    - _Requirements: 10.1, 10.2, 10.6, 11.3_
+  - [x] 6.2 实现 PipelineContext
+    - 创建 `backend/src/pipeline/PipelineContext.ts`
+    - 实现 Pipeline_Context 数据结构：`scriptStyle`、`diversitySeed`、`stage1Output`、`stage2Output`、`stage3Output`、`enabledPlugins`、`runtimeConfig`、`metadata`、`reviewHistory`
+    - _Requirements: 2.9, 12.1, 14.7_
+  - [x] 6.3 实现 PipelineEngine 核心编排逻辑
+    - 创建 `backend/src/pipeline/PipelineEngine.ts`
+    - 实现 `registerStage`（slot 1/2/3，slot 2 接受 GameplayStageInterface）
+    - 实现 `registerPlugin`（afterStage 1/2）、`enablePlugin`、`disablePlugin`
+    - 实现 `configureReviewGate`（afterStage 1/2/3，mode: manual/auto-approve）
+    - 实现 `run` 方法：按 Stage 1 → Plugin Slot 1 → Review Gate 1 → Stage 2 → Plugin Slot 2 → Review Gate 2 → Stage 3 → Review Gate 3 顺序执行
+    - Stage 注册时验证输入/输出 JSON Schema 与 Stage_Interface 定义一致
+    - 支持运行时替换 Stage 实现
+    - _Requirements: 2.1, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 10.1, 10.3, 10.4, 10.5, 10.6_
+  - [x] 6.4 实现 Review Gate 逻辑
+    - 在 PipelineEngine 中实现 Review Gate 暂停/恢复机制
+    - 实现 Approve：记录 ReviewRecord，继续下一 Stage
+    - 实现 Reject：将 RejectionFeedback 注入 Prompt 上下文，重新执行当前 Stage
+    - 实现 Override：用 OverridePayload 字段合并到当前 Stage 输出 → Schema 校验 → 通过则继续，失败则返回错误
+    - 记录每个 Review Gate 的审阅历史到 Pipeline_Context.reviewHistory
+    - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8_
+  - [x] 6.5 实现 Plugin 调度逻辑
+    - 在 PipelineEngine 中实现：Stage 完成后按注册顺序依次调用已启用的 Plugin
+    - 禁用的 Plugin 跳过，不影响其他 Plugin 和 Stage
+    - Plugin 执行失败时记录错误并终止管线
+    - 无 Plugin 注册时直接传递 Stage 输出
+    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
+  - [ ]* 6.6 编写 PipelineEngine 单元测试
+    - 测试 Stage 顺序执行
+    - 测试 Plugin 调度顺序
+    - 测试 Review Gate 三种决策路径
+    - 测试 Stage 注册 Schema 校验
+    - _Requirements: 2.1, 2.7, 10.3, 14.1, 14.2, 14.3, 14.4_
+  - [ ]* 6.7 编写 Review Gate 正确性属性测试
+    - **Property 1: Override 幂等性** — `merge(merge(output, payload), payload) === merge(output, payload)`
+    - **Validates: Requirements 14.4**
+    - **Property 2: Schema 不变量** — Override 合并后的输出必须满足 Stage_Interface 输出 Schema
+    - **Validates: Requirements 14.4, 14.5**
+    - **Property 3: Reject 重试上下文传递** — Reject 后重新执行的 Stage 输入与原始输入完全相同
+    - **Validates: Requirements 14.3**
+    - **Property 4: 审阅历史完整性** — reviewHistory 长度等于 Approve + Override 次数
+    - **Validates: Requirements 14.7**
+    - **Property 5: Auto-approve 等价性** — auto-approve 模式输出与全部 Approve 的 manual 模式输出相同
+    - **Validates: Requirements 14.6**
+
+- [ ] 7. Checkpoint - 确保管线引擎核心编译通过并测试通过
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 8. Trick Library 与 ScriptStyle 模块
+  - [x] 8.1 实现 TrickLibrary
+    - 创建 `backend/src/tricks/TrickLibrary.ts`
+    - 预定义8种 TrickType 的 TrickDefinition（Locked_Room、Alibi_Trick、Poison、Disguise、Psychological_Trick、Mechanical_Trick、Clock_Trick、Double_Trick），每种包含 name、description、commonMethods
+    - _Requirements: 9.1_
+  - [x] 8.2 实现 UsedTrickRecord
+    - 创建 `backend/src/tricks/UsedTrickRecord.ts`
+    - 实现选择逻辑：优先选择未使用的 TrickType，全部用完后重置记录
+    - 记录每次选择的 TrickType
+    - _Requirements: 9.2, 9.3, 9.4_
+  - [x] 8.3 实现 ScriptStyle 模块
+    - 创建 `backend/src/styles/ScriptStyle.ts`
+    - 定义7种 ScriptStyle 的详细描述和 Prompt 指令模板
+    - 默认风格为 DETECTIVE
+    - _Requirements: 12.2, 12.5_
+
+- [x] 9. Stage 1 实现：背景内容生成
+  - [x] 9.1 实现 Stage1Background
+    - 创建 `backend/src/stages/Stage1Background.ts`，实现 `StageInterface<PlayerInput, Stage1Output>`
+    - 实现并行生成逻辑：同时触发 Character 生成（4个）、Worldview 生成、CoreTrick 生成
+    - Character 生成：每个包含 id(UUID)、name、zodiac、bloodType、personality、appearance、mbti
+    - Worldview 生成：包含 era、location、socialContext、scriptStyle
+    - CoreTrick 生成：从 TrickLibrary 选择 TrickType，生成 method、motive、evidenceChain
+    - 生成完成后从4个 Character 中指定1个为 Murderer（设置 murdererIndex）
+    - 支持 Diversity_Seed 参数引导差异化输出
+    - _Requirements: 2.2, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 9.2, 9.5, 9.6, 9.7_
+  - [x] 9.2 实现角色复用逻辑
+    - 在 Stage1Background 中处理 `PlayerInput.reuseCharacterIds`
+    - 从 CharacterRepository 加载指定角色，跳过这些角色的生成
+    - 不足4个时补充生成剩余新角色
+    - 支持混合模式（部分复用 + 部分新生成）
+    - _Requirements: 15.4, 15.5, 15.6_
+  - [x] 9.3 实现 Stage 1 完成后的持久化钩子
+    - Review Gate 1 通过后，将4个 Character 作为 CharacterRecord 持久化到数据库
+    - _Requirements: 15.1_
+  - [ ]* 9.4 编写 Stage 1 单元测试
+    - 测试并行生成逻辑
+    - 测试角色复用与混合模式
+    - 测试 TrickType 选择与 UsedTrickRecord 更新
+    - _Requirements: 3.1, 3.2, 3.6, 15.4, 15.5, 15.6_
+
+- [x] 10. Stage 2 实现：游戏框架生成（FACTION_BATTLE）
+  - [x] 10.1 实现 Stage2Factory
+    - 创建 `backend/src/stages/stage2/Stage2Factory.ts`
+    - 根据 `GameplayMode` 路由到对应的 Stage 2 实现
+    - 当前仅注册 FACTION_BATTLE，其他模式返回"未实现"错误
+    - _Requirements: 10.4, 10.6_
+  - [x] 10.2 实现 Stage2FactionBattle 核心结构
+    - 创建 `backend/src/stages/stage2/Stage2FactionBattle.ts`，实现 `GameplayStageInterface`
+    - 暴露 `gameplayConfig` 为 `FACTION_BATTLE_CONFIG`（固定4人：3好人+1凶手）
+    - 接收 Stage1Output 作为输入上下文
+    - _Requirements: 4.1, 10.1, 10.2_
+  - [x] 10.3 实现 GameStructure 生成逻辑
+    - 生成 Prologue：背景信息文本，不可玩
+    - 生成 Act 1：至少2道 ChoiceQuestion（最后一道为 BranchingQuestion），含 ActVote
+    - 生成 Act 2（BranchedAct）：至少2个 Branch，每个 Branch 含独立剧情、线索分发、至少2道 ChoiceQuestion、至少1道 BranchingQuestion、ActVote
+    - 生成 Act 3（BranchedAct）：至少2个 Branch，每个 Branch 含独立剧情、线索分发、至少2道 ChoiceQuestion，最后一题为 FinalVote
+    - 生成 Epilogue：包含所有 Ending
+    - _Requirements: 4.2, 4.3, 4.4, 4.5_
+  - [x] 10.4 实现信息碎片与误导策略分配
+    - 为每个 Innocent 分配 InformationFragment，确保单个 Innocent 无法独立锁定 Murderer
+    - 确保3个 Innocent 的 InformationFragment 合并后可唯一锁定 Murderer
+    - 为 Murderer 生成各幕各 Branch 的误导性信息策略
+    - _Requirements: 4.7, 4.8, 4.9_
+  - [x] 10.5 实现 Ending 与分支一致性生成
+    - 为每条可能的选择路径生成对应 Ending
+    - 确保三种 EndingType（Murderer_Escapes、Innocents_Win、Partial_Truth）均至少出现一次
+    - 验证所有 Branch 剧情与 CoreTrick 保持逻辑一致
+    - 确保不同 Branch 间已公开线索内容一致
+    - 确保无论哪条分支路径，FinalVote 正确答案（凶手身份）不变
+    - _Requirements: 4.6, 4.10, 7.4, 7.5, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6_
+  - [ ]* 10.6 编写 Stage 2 单元测试
+    - 测试 GameStructure 结构完整性（5部分、Branch 数量、Question 数量）
+    - 测试 BranchCondition 不重叠不缺失
+    - 测试 InformationFragment 分配逻辑
+    - 测试 Ending 覆盖三种 EndingType
+    - _Requirements: 4.2, 4.3, 4.6, 4.7, 4.8, 8.4_
+
+- [x] 11. Stage 3 实现：剧本物料生成
+  - [x] 11.1 实现 Stage3Documents 并行生成框架
+    - 创建 `backend/src/stages/Stage3Documents.ts`，实现 `StageInterface<Stage3Input, Stage3Output>`
+    - 接收 Stage1Output + Stage2Output 作为输入上下文
+    - 从 `stage1.worldview.scriptStyle` 读取叙事风格
+    - 并行触发 DM_Manual、4份 Player_Manual、Clue_Card 集合的生成
+    - _Requirements: 2.3, 5.1, 5.2, 12.1_
+  - [x] 11.2 实现 DM_Manual 生成
+    - 生成完整剧情时间线、Prologue 背景文本、所有 Branch 完整剧情、所有线索完整版本
+    - 生成每道 ChoiceQuestion 的答案解析、FinalVote 正确答案、所有 Ending 完整文本
+    - 生成主持流程指引（含分支切换说明）
+    - 生成计分规则说明和各 Act 各 Branch 满分值
+    - _Requirements: 5.3, 6.3_
+  - [x] 11.3 实现 Player_Manual 生成
+    - 为每个 Innocent 生成独立 Player_Manual：仅含该角色背景故事 + 对应 InformationFragment，不含其他角色信息
+    - 为 Murderer 生成独立 Player_Manual：含完整作案经过、所有线索完整版本、各 Branch 误导策略
+    - 校验 Innocent 的 Player_Manual 不包含其他角色的 InformationFragment，不符合则重新生成
+    - _Requirements: 5.4, 5.5, 5.7_
+  - [x] 11.4 实现 Clue_Card 集合生成
+    - 每张 ClueCard 包含 clueId、name、description、belongsToAct（1/2/3）、belongsToBranch（可选）
+    - _Requirements: 5.6_
+  - [x] 11.5 实现 ScriptStyle 风格应用
+    - 将 ScriptStyle 应用于 DM_Manual、Player_Manual、Clue_Card 的文字表达
+    - 确保风格仅影响文字表达，不改变核心剧情逻辑
+    - _Requirements: 12.1, 12.3, 12.4_
+  - [ ]* 11.6 编写 Stage 3 单元测试
+    - 测试并行生成逻辑
+    - 测试 Player_Manual 信息隔离（Innocent 不含其他角色信息）
+    - 测试 ScriptStyle 应用不改变核心逻辑
+    - _Requirements: 5.2, 5.4, 5.7, 12.4_
+
+- [x] 12. 计分系统与内容一致性校验
+  - [x] 12.1 实现计分逻辑
+    - 在 Stage 2 生成的 ChoiceQuestion 中设置 scoreValue（通常为1）
+    - Innocent 答对加分，答错不变
+    - 在 DM_Manual 中包含计分规则和满分值
+    - _Requirements: 6.1, 6.2, 6.3_
+  - [x] 12.2 实现内容一致性校验
+    - 校验所有 Player_Manual 中同一事件与 DM_Manual 记录一致
+    - 校验 Clue_Card 内容与 DM_Manual 对应线索不矛盾
+    - 校验 CoreTrick 在各 Act 各 Branch 中有对应线索铺垫
+    - 校验同一 Act 不同 Branch 间已公开线索一致
+    - 校验每个 Ending 与对应选择路径的因果逻辑一致
+    - 校验失败时记录不一致位置并触发重新生成
+    - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
+
+- [ ] 13. Checkpoint - 确保三个 Stage 实现编译通过并测试通过
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [-] 14. Pipeline Plugin 实现
+  - [x] 14.1 实现 ContentEnhancementPlugin
+    - 创建 `backend/src/plugins/ContentEnhancementPlugin.ts`
+    - 接收 Stage 1 输出，丰富角色或世界观细节后输出增强 JSON
+    - _Requirements: 11.3, 11.7_
+  - [ ] 14.2 实现 ConsistencyCheckPlugin
+    - 创建 `backend/src/plugins/ConsistencyCheckPlugin.ts`
+    - 接收 Stage 1 输出，验证角色、世界观、CoreTrick 之间的逻辑一致性
+    - _Requirements: 11.7_
+  - [ ] 14.3 实现 WritingStylePlugin（ScriptStyle 注入）
+    - 创建 `backend/src/plugins/WritingStylePlugin.ts`
+    - 在 Stage 2 → Stage 3 之间将 ScriptStyle 写入 Pipeline_Context
+    - _Requirements: 12.6_
+  - [ ] 14.4 实现 DiversityCheckPlugin
+    - 创建 `backend/src/plugins/DiversityCheckPlugin.ts`
+    - 检测当前生成内容与历史生成内容的相似度
+    - _Requirements: 11.7_
+  - [ ]* 14.5 编写 Plugin 单元测试
+    - 测试各 Plugin 的 process 方法
+    - 测试 Plugin 启用/禁用逻辑
+    - _Requirements: 11.2, 11.5_
+
+- [x] 15. 管线持久化与最终输出集成
+  - [x] 15.1 实现管线完成后的持久化逻辑
+    - Review Gate 3 通过后，将完整 FinalOutput 作为 ScriptRecord 持久化
+    - 为每个参与角色创建 CharacterExperience 记录（关联 characterId + scriptId + faction + informationFragments/deceptionStrategies）
+    - _Requirements: 16.1, 16.2, 17.1, 17.2_
+  - [x] 15.2 实现 FinalOutput JSON 聚合与校验
+    - 聚合三个 Stage 输出为 FinalOutput JSON
+    - 包含管线执行元数据：ScriptStyle、TrickType、DiversitySeed、各 Stage 执行耗时
+    - 校验最终 JSON 符合 final-output.schema.json，不符合时返回具体校验错误
+    - _Requirements: 13.1, 13.4, 13.5, 13.6_
+  - [ ]* 15.3 编写管线端到端集成测试
+    - 使用 mock LLM_Client 测试完整管线执行流程
+    - 测试 Stage 1 → Plugin → Review Gate → Stage 2 → Plugin → Review Gate → Stage 3 → Review Gate → FinalOutput
+    - 测试持久化逻辑（CharacterRecord + ScriptRecord + CharacterExperience）
+    - _Requirements: 2.1, 2.5, 2.6, 13.1, 16.1, 17.1_
+
+- [ ] 16. Checkpoint - 确保后端完整管线编译通过并测试通过
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [-] 17. 后端 RESTful API 层
+  - [x] 17.1 实现 Express 应用入口与中间件
+    - 创建 `backend/src/api/server.ts`，配置 Express 应用
+    - 配置 JSON body parser、CORS、错误处理中间件
+    - 统一错误响应格式：`{ error: string; code: string }`
+    - _Requirements: 13.1_
+  - [x] 17.2 实现管线执行 API 路由
+    - 创建 `backend/src/api/routes/pipeline.ts`
+    - `POST /api/pipeline/run`：接收 PlayerInput，启动管线执行，返回 runId
+    - `GET /api/pipeline/:runId/status`：查询管线运行状态及当前阶段
+    - `GET /api/pipeline/:runId/output`：获取管线最终输出 FinalOutput
+    - `POST /api/pipeline/:runId/review/:stage`：提交 Review Gate 决策（Approve/Reject/Override）
+    - _Requirements: 14.1, 14.2, 14.3, 14.4_
+  - [x] 17.3 实现角色 CRUD API 路由
+    - 创建 `backend/src/api/routes/characters.ts`
+    - `GET /api/characters`：查询角色列表（支持 mbti/zodiac/bloodType 过滤）
+    - `GET /api/characters/:characterId`：获取单个角色详情
+    - `POST /api/characters`：创建角色
+    - `PUT /api/characters/:characterId`：更新角色
+    - `DELETE /api/characters/:characterId`：删除角色
+    - `GET /api/characters/:characterId/experiences`：获取角色经历列表
+    - _Requirements: 15.2, 15.4, 17.3, 17.4_
+  - [x] 17.4 实现剧本查询 API 路由
+    - 创建 `backend/src/api/routes/scripts.ts`
+    - `GET /api/scripts`：查询剧本列表（支持 scriptStyle/trickType 过滤）
+    - `GET /api/scripts/:scriptId`：获取剧本详情（含完整 FinalOutput）
+    - _Requirements: 16.3, 16.4_
+  - [ ]* 17.5 编写 API 路由集成测试
+    - 测试管线执行 API 的请求/响应格式
+    - 测试角色 CRUD API
+    - 测试剧本查询 API
+    - 测试 Review Gate API 的三种决策路径
+    - _Requirements: 14.1, 15.2, 16.3_
+
+- [ ] 18. Checkpoint - 确保后端 API 层编译通过并测试通过
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 19. 前端项目初始化
+  - [ ] 19.1 初始化前端项目结构
+    - 创建 `frontend/` 目录，使用 Vite + Vue 3 + TypeScript 初始化项目
+    - 安装 Element Plus、Pinia、Vue Router、axios 等依赖
+    - 配置 Element Plus 按需引入
+    - 创建 `frontend/src/` 下的目录结构：`views/`、`components/`、`api/`、`stores/`
+    - _Requirements: 5.2_
+  - [ ] 19.2 实现前端 API 调用封装
+    - 创建 `frontend/src/api/pipeline.ts`：封装管线执行、状态查询、输出获取、Review Gate 决策提交
+    - 创建 `frontend/src/api/characters.ts`：封装角色 CRUD 和经历查询
+    - 创建 `frontend/src/api/scripts.ts`：封装剧本列表和详情查询
+    - 统一 axios 实例配置（baseURL、错误拦截）
+    - _Requirements: 14.1, 15.2, 16.3_
+  - [ ] 19.3 实现 Pinia 状态管理
+    - 创建 `frontend/src/stores/pipeline.ts`：管线运行状态（runId、当前阶段、Review Gate 状态）
+    - 创建 `frontend/src/stores/characters.ts`：角色数据缓存与过滤状态
+    - _Requirements: 14.1, 15.2_
+
+- [ ] 20. 前端页面实现
+  - [ ] 20.1 实现 PipelineView 管线执行页面
+    - 创建 `frontend/src/views/PipelineView.vue`
+    - 使用 Element Plus 组件：el-steps 展示管线进度、el-form 配置 PlayerInput（ScriptStyle 选择、DiversitySeed、GameplayMode、复用角色选择）
+    - 启动管线执行按钮，轮询管线状态
+    - 展示各 Stage 的实时进度和中间输出
+    - _Requirements: 14.1, 12.1_
+  - [ ] 20.2 实现 ReviewGateView 审阅界面
+    - 创建 `frontend/src/views/ReviewGateView.vue`
+    - 使用 Element Plus 组件展示当前 Stage 输出内容（JSON 可视化）
+    - 提供三个操作按钮：Approve（通过）、Reject（打回，含 el-input 填写 RejectionFeedback）、Override（手动修改，含 JSON 编辑器输入 OverridePayload）
+    - Override 时前端预校验 JSON 格式
+    - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5_
+  - [ ] 20.3 实现 CharactersView 角色管理页面
+    - 创建 `frontend/src/views/CharactersView.vue`
+    - 使用 Element Plus 组件：el-table 展示角色列表、el-select 过滤（MBTI/星座/血型）
+    - 角色详情弹窗（el-dialog）展示角色属性和经历历史
+    - 支持创建、编辑、删除角色操作
+    - _Requirements: 15.2, 15.4, 17.3, 17.4_
+  - [ ] 20.4 实现 ScriptsView 剧本查询页面
+    - 创建 `frontend/src/views/ScriptsView.vue`
+    - 使用 Element Plus 组件：el-table 展示剧本列表、el-select 过滤（ScriptStyle/TrickType）
+    - 剧本详情页展示完整 FinalOutput（分 Tab 展示：角色、世界观、游戏架构、DM手册、玩家手册、线索卡）
+    - _Requirements: 16.3, 16.4_
+  - [ ] 20.5 实现共享组件
+    - 创建 `frontend/src/components/CharacterCard.vue`：角色卡片组件（展示头像占位、姓名、MBTI、星座等）
+    - 创建 `frontend/src/components/StageOutput.vue`：Stage 输出可视化组件（JSON 树形展示）
+    - 创建 `frontend/src/components/ClueCardList.vue`：线索卡列表组件
+    - _Requirements: 5.6, 15.2_
+
+- [ ] 21. 前端路由与整体集成
+  - [ ] 21.1 配置 Vue Router
+    - 配置路由：`/pipeline`（管线执行）、`/pipeline/:runId/review/:stage`（审阅）、`/characters`（角色管理）、`/scripts`（剧本查询）、`/scripts/:scriptId`（剧本详情）
+    - 配置导航守卫和默认重定向
+    - _Requirements: 14.1, 15.2, 16.3_
+  - [ ] 21.2 实现 App 布局与导航
+    - 使用 Element Plus el-menu 实现顶部或侧边导航栏
+    - 包含：管线执行、角色管理、剧本查询三个主导航项
+    - _Requirements: 14.1, 15.2, 16.3_
+
+- [ ] 22. Final Checkpoint - 确保前后端完整编译通过并测试通过
+  - Ensure all tests pass, ask the user if questions arise.
+
+## Notes
+
+- Tasks marked with `*` are optional and can be skipped for faster MVP
+- Each task references specific requirements for traceability
+- Checkpoints ensure incremental validation
+- Stage 2 当前仅实现 FACTION_BATTLE 模式，架构支持未来扩展其他 GameplayMode
+- Character.id 使用 UUID，Character 不包含 faction 等剧本相关字段（这些在 CharacterExperience 关联表中）
+- Worldview 包含 scriptStyle 字段
+- 前端使用 Element Plus 组件库
+- Property tests validate universal correctness properties (Review Gate)
+- Unit tests validate specific examples and edge cases

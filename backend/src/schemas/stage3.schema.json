@@ -1,0 +1,220 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Stage3Output",
+  "description": "Stage 3 输出 - 剧本物料生成（DM手册、玩家手册、线索卡）",
+  "type": "object",
+  "required": ["dmManual", "playerManuals", "clueCards"],
+  "properties": {
+    "dmManual": {
+      "$ref": "#/definitions/DMManual"
+    },
+    "playerManuals": {
+      "type": "array",
+      "description": "恰好4个，与 characters 顺序对应",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/definitions/PlayerManual"
+      }
+    },
+    "clueCards": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ClueCard"
+      }
+    }
+  },
+  "definitions": {
+    "DMManual": {
+      "type": "object",
+      "required": [
+        "fullTimeline",
+        "prologueText",
+        "allBranches",
+        "allClues",
+        "questionAnswers",
+        "finalVoteAnswer",
+        "allEndings",
+        "hostingGuide",
+        "scoringRules",
+        "maxScorePerAct"
+      ],
+      "properties": {
+        "fullTimeline": {
+          "type": "string"
+        },
+        "prologueText": {
+          "type": "string"
+        },
+        "allBranches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BranchSummary"
+          }
+        },
+        "allClues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ClueDetail"
+          }
+        },
+        "questionAnswers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/QuestionAnswer"
+          }
+        },
+        "finalVoteAnswer": {
+          "type": "string",
+          "description": "凶手角色 ID"
+        },
+        "allEndings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Ending"
+          }
+        },
+        "hostingGuide": {
+          "type": "string",
+          "description": "主持流程指引（含分支切换说明）"
+        },
+        "scoringRules": {
+          "type": "string"
+        },
+        "maxScorePerAct": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "BranchSummary": {
+      "type": "object",
+      "required": ["actNumber", "branchId", "narrative"],
+      "properties": {
+        "actNumber": {
+          "type": "integer",
+          "enum": [2, 3]
+        },
+        "branchId": {
+          "type": "string"
+        },
+        "narrative": {
+          "type": "string"
+        }
+      }
+    },
+    "ClueDetail": {
+      "type": "object",
+      "required": ["clueId", "fullDescription", "relatedCharacters"],
+      "properties": {
+        "clueId": {
+          "type": "string"
+        },
+        "fullDescription": {
+          "type": "string"
+        },
+        "relatedCharacters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "QuestionAnswer": {
+      "type": "object",
+      "required": ["questionId", "correctAnswer", "explanation"],
+      "properties": {
+        "questionId": {
+          "type": "string"
+        },
+        "correctAnswer": {
+          "type": "string"
+        },
+        "explanation": {
+          "type": "string"
+        }
+      }
+    },
+    "Ending": {
+      "type": "object",
+      "required": ["endingId", "endingType", "triggerPath", "narrativeText"],
+      "properties": {
+        "endingId": {
+          "type": "string"
+        },
+        "endingType": {
+          "type": "string",
+          "enum": ["Murderer_Escapes", "Innocents_Win", "Partial_Truth"]
+        },
+        "triggerPath": {
+          "type": "string",
+          "description": "描述触发此结局的选择路径"
+        },
+        "narrativeText": {
+          "type": "string",
+          "description": "结局故事文本"
+        }
+      }
+    },
+    "PlayerManual": {
+      "type": "object",
+      "required": ["characterId", "faction", "backgroundStory"],
+      "properties": {
+        "characterId": {
+          "type": "string"
+        },
+        "faction": {
+          "type": "string",
+          "enum": ["Murderer", "Innocent"]
+        },
+        "backgroundStory": {
+          "type": "string"
+        },
+        "informationFragments": {
+          "type": "array",
+          "description": "Innocent 专属",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fullCrimeAccount": {
+          "type": "string",
+          "description": "Murderer 专属"
+        },
+        "deceptionStrategies": {
+          "type": "array",
+          "description": "Murderer 专属",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ClueCard": {
+      "type": "object",
+      "required": ["clueId", "name", "description", "belongsToAct"],
+      "properties": {
+        "clueId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "belongsToAct": {
+          "type": "integer",
+          "enum": [1, 2, 3]
+        },
+        "belongsToBranch": {
+          "type": "string",
+          "description": "若仅在特定 Branch 出现"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,296 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "FinalOutput",
+  "description": "最终输出 - 完整剧本杀材料包（包含所有三个 Stage 的输出）",
+  "type": "object",
+  "required": [
+    "characters",
+    "worldview",
+    "coreTrick",
+    "gameStructure",
+    "dmManual",
+    "playerManuals",
+    "clueCards",
+    "metadata"
+  ],
+  "properties": {
+    "characters": {
+      "type": "array",
+      "description": "恰好4个角色",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/definitions/Character"
+      }
+    },
+    "worldview": {
+      "$ref": "#/definitions/Worldview"
+    },
+    "coreTrick": {
+      "$ref": "#/definitions/CoreTrick"
+    },
+    "gameStructure": {
+      "$ref": "#/definitions/GameStructure"
+    },
+    "dmManual": {
+      "$ref": "#/definitions/DMManual"
+    },
+    "playerManuals": {
+      "type": "array",
+      "description": "恰好4个，与 characters 顺序对应",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/definitions/PlayerManual"
+      }
+    },
+    "clueCards": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ClueCard"
+      }
+    },
+    "metadata": {
+      "$ref": "#/definitions/PipelineMetadata"
+    }
+  },
+  "definitions": {
+    "Character": {
+      "type": "object",
+      "required": ["id", "name", "zodiac", "bloodType", "personality", "appearance", "mbti"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "zodiac": { "type": "string" },
+        "bloodType": { "type": "string", "enum": ["A", "B", "AB", "O"] },
+        "personality": { "type": "string" },
+        "appearance": { "type": "string" },
+        "mbti": {
+          "type": "string",
+          "enum": ["INTJ", "INTP", "ENTJ", "ENTP", "INFJ", "INFP", "ENFJ", "ENFP", "ISTJ", "ISFJ", "ESTJ", "ESFJ", "ISTP", "ISFP", "ESTP", "ESFP"]
+        }
+      }
+    },
+    "Worldview": {
+      "type": "object",
+      "required": ["era", "location", "socialContext", "scriptStyle"],
+      "properties": {
+        "era": { "type": "string" },
+        "location": { "type": "string" },
+        "socialContext": { "type": "string" },
+        "scriptStyle": {
+          "type": "string",
+          "enum": ["DETECTIVE", "DRAMA", "DISCOVER", "DESTINY", "DREAM", "DIMENSION", "DEATH"]
+        }
+      }
+    },
+    "CoreTrick": {
+      "type": "object",
+      "required": ["trickType", "method", "motive", "evidenceChain"],
+      "properties": {
+        "trickType": {
+          "type": "string",
+          "enum": ["Locked_Room", "Alibi_Trick", "Poison", "Disguise", "Psychological_Trick", "Mechanical_Trick", "Clock_Trick", "Double_Trick"]
+        },
+        "method": { "type": "string" },
+        "motive": { "type": "string" },
+        "evidenceChain": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "GameStructure": {
+      "type": "object",
+      "required": ["prologue", "act1", "act2", "act3", "epilogue"],
+      "properties": {
+        "prologue": { "$ref": "#/definitions/Prologue" },
+        "act1": { "$ref": "#/definitions/Act" },
+        "act2": { "$ref": "#/definitions/BranchedAct" },
+        "act3": { "$ref": "#/definitions/BranchedAct" },
+        "epilogue": { "$ref": "#/definitions/Epilogue" }
+      }
+    },
+    "Prologue": {
+      "type": "object",
+      "required": ["backgroundText"],
+      "properties": {
+        "backgroundText": { "type": "string" }
+      }
+    },
+    "Act": {
+      "type": "object",
+      "required": ["actNumber", "narrative", "choiceQuestions", "actVote"],
+      "properties": {
+        "actNumber": { "type": "integer", "const": 1 },
+        "narrative": { "type": "string" },
+        "choiceQuestions": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/definitions/ChoiceQuestion" }
+        },
+        "actVote": { "$ref": "#/definitions/ActVote" }
+      }
+    },
+    "BranchedAct": {
+      "type": "object",
+      "required": ["actNumber", "branches"],
+      "properties": {
+        "actNumber": { "type": "integer", "enum": [2, 3] },
+        "branches": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/definitions/Branch" }
+        }
+      }
+    },
+    "Branch": {
+      "type": "object",
+      "required": ["branchId", "branchCondition", "narrative", "clueDistribution", "choiceQuestions", "actVote"],
+      "properties": {
+        "branchId": { "type": "string" },
+        "branchCondition": { "$ref": "#/definitions/BranchCondition" },
+        "narrative": { "type": "string" },
+        "clueDistribution": { "type": "array", "items": { "type": "string" } },
+        "choiceQuestions": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/definitions/ChoiceQuestion" }
+        },
+        "actVote": { "$ref": "#/definitions/ActVote" }
+      }
+    },
+    "BranchCondition": {
+      "type": "object",
+      "required": ["previousActNumber", "requiredVoteResult"],
+      "properties": {
+        "previousActNumber": { "type": "integer", "enum": [1, 2] },
+        "requiredVoteResult": { "type": "string" }
+      }
+    },
+    "ChoiceQuestion": {
+      "type": "object",
+      "required": ["id", "questionText", "options", "correctAnswer", "explanation", "isBranchingQuestion", "scoreValue"],
+      "properties": {
+        "id": { "type": "string" },
+        "questionText": { "type": "string" },
+        "options": { "type": "array", "items": { "type": "string" } },
+        "correctAnswer": { "type": "string" },
+        "explanation": { "type": "string" },
+        "isBranchingQuestion": { "type": "boolean" },
+        "scoreValue": { "type": "number" }
+      }
+    },
+    "ActVote": {
+      "type": "object",
+      "required": ["prompt", "isFinalVote"],
+      "properties": {
+        "prompt": { "type": "string" },
+        "isFinalVote": { "type": "boolean" }
+      }
+    },
+    "Epilogue": {
+      "type": "object",
+      "required": ["endings"],
+      "properties": {
+        "endings": { "type": "array", "items": { "$ref": "#/definitions/Ending" } }
+      }
+    },
+    "Ending": {
+      "type": "object",
+      "required": ["endingId", "endingType", "triggerPath", "narrativeText"],
+      "properties": {
+        "endingId": { "type": "string" },
+        "endingType": {
+          "type": "string",
+          "enum": ["Murderer_Escapes", "Innocents_Win", "Partial_Truth"]
+        },
+        "triggerPath": { "type": "string" },
+        "narrativeText": { "type": "string" }
+      }
+    },
+    "DMManual": {
+      "type": "object",
+      "required": ["fullTimeline", "prologueText", "allBranches", "allClues", "questionAnswers", "finalVoteAnswer", "allEndings", "hostingGuide", "scoringRules", "maxScorePerAct"],
+      "properties": {
+        "fullTimeline": { "type": "string" },
+        "prologueText": { "type": "string" },
+        "allBranches": { "type": "array", "items": { "$ref": "#/definitions/BranchSummary" } },
+        "allClues": { "type": "array", "items": { "$ref": "#/definitions/ClueDetail" } },
+        "questionAnswers": { "type": "array", "items": { "$ref": "#/definitions/QuestionAnswer" } },
+        "finalVoteAnswer": { "type": "string" },
+        "allEndings": { "type": "array", "items": { "$ref": "#/definitions/Ending" } },
+        "hostingGuide": { "type": "string" },
+        "scoringRules": { "type": "string" },
+        "maxScorePerAct": { "type": "object", "additionalProperties": { "type": "number" } }
+      }
+    },
+    "BranchSummary": {
+      "type": "object",
+      "required": ["actNumber", "branchId", "narrative"],
+      "properties": {
+        "actNumber": { "type": "integer", "enum": [2, 3] },
+        "branchId": { "type": "string" },
+        "narrative": { "type": "string" }
+      }
+    },
+    "ClueDetail": {
+      "type": "object",
+      "required": ["clueId", "fullDescription", "relatedCharacters"],
+      "properties": {
+        "clueId": { "type": "string" },
+        "fullDescription": { "type": "string" },
+        "relatedCharacters": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "QuestionAnswer": {
+      "type": "object",
+      "required": ["questionId", "correctAnswer", "explanation"],
+      "properties": {
+        "questionId": { "type": "string" },
+        "correctAnswer": { "type": "string" },
+        "explanation": { "type": "string" }
+      }
+    },
+    "PlayerManual": {
+      "type": "object",
+      "required": ["characterId", "faction", "backgroundStory"],
+      "properties": {
+        "characterId": { "type": "string" },
+        "faction": { "type": "string", "enum": ["Murderer", "Innocent"] },
+        "backgroundStory": { "type": "string" },
+        "informationFragments": { "type": "array", "items": { "type": "string" } },
+        "fullCrimeAccount": { "type": "string" },
+        "deceptionStrategies": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "ClueCard": {
+      "type": "object",
+      "required": ["clueId", "name", "description", "belongsToAct"],
+      "properties": {
+        "clueId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "belongsToAct": { "type": "integer", "enum": [1, 2, 3] },
+        "belongsToBranch": { "type": "string" }
+      }
+    },
+    "PipelineMetadata": {
+      "type": "object",
+      "required": ["startedAt", "stageTimings", "trickType", "scriptStyle", "diversitySeed"],
+      "properties": {
+        "startedAt": { "type": "string", "format": "date-time" },
+        "stageTimings": {
+          "type": "object",
+          "additionalProperties": { "type": "number" }
+        },
+        "trickType": {
+          "type": "string",
+          "enum": ["Locked_Room", "Alibi_Trick", "Poison", "Disguise", "Psychological_Trick", "Mechanical_Trick", "Clock_Trick", "Double_Trick"]
+        },
+        "scriptStyle": {
+          "type": "string",
+          "enum": ["DETECTIVE", "DRAMA", "DISCOVER", "DESTINY", "DREAM", "DIMENSION", "DEATH"]
+        },
+        "diversitySeed": { "type": "string" }
+      }
+    }
+  }
+}
