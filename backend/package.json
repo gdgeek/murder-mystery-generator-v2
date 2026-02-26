@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "description": "Backend for Murder Mystery Generator - Rendering Pipeline Architecture",
   "main": "dist/api/server.js",
-  "type": "module",
   "scripts": {
     "build": "tsc",
     "dev": "tsx watch src/api/server.ts",
     "start": "node dist/api/server.js",
     "test": "vitest",
+    "test:run": "vitest --run",
     "test:ui": "vitest --ui",
     "test:e2e": "tsx test-e2e.ts"
   },

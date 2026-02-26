@@ -1,6 +1,6 @@
 import type { Pool, RowDataPacket } from 'mysql2/promise';
-import { DatabaseConnection } from './Database.js';
-import type { ScriptRecord, ScriptStyle, TrickType } from '../types/index.js';
+import { DatabaseConnection } from './Database';
+import type { ScriptRecord, ScriptStyle, TrickType } from '../types/index';
 
 /**
  * 剧本筛选条件
@@ -98,13 +98,16 @@ export class ScriptRepository {
         diversity_seed = VALUES(diversity_seed)
     `;
 
+    // 转换 ISO 8601 日期为 MySQL DATETIME 格式
+    const createdAt = new Date(script.createdAt).toISOString().slice(0, 19).replace('T', ' ');
+
     await this.pool.execute(query, [
       script.scriptId,
       JSON.stringify(script.finalOutput),
       script.scriptStyle,
       script.trickType,
       script.diversitySeed,
-      script.createdAt,
+      createdAt,
     ]);
 
     // 更新缓存
@@ -137,7 +140,7 @@ export class ScriptRepository {
     const row = rows[0];
     const script: ScriptRecord = {
       scriptId: row.script_id,
-      finalOutput: JSON.parse(row.final_output),
+      finalOutput: typeof row.final_output === 'string' ? JSON.parse(row.final_output) : row.final_output,
       scriptStyle: row.script_style,
       trickType: row.trick_type,
       diversitySeed: row.diversity_seed,
@@ -189,7 +192,7 @@ export class ScriptRepository {
 
     return rows.map(row => ({
       scriptId: row.script_id,
-      finalOutput: JSON.parse(row.final_output),
+      finalOutput: typeof row.final_output === 'string' ? JSON.parse(row.final_output) : row.final_output,
       scriptStyle: row.script_style,
       trickType: row.trick_type,
       diversitySeed: row.diversity_seed,

@@ -157,7 +157,7 @@ ${idx + 1}. ${char.name}（${idx === murdererIndex ? '凶手' : '好人'}）
 - 类型：${coreTrick.trickType}
 - 手法：${coreTrick.method}
 - 动机：${coreTrick.motive}
-- 证据链：${coreTrick.evidenceChain.join(' → ')}
+- 证据链：${(coreTrick.evidenceChain || []).join(' → ')}
 
 【游戏结构】
 序幕：${gameStructure.prologue.backgroundText}
@@ -278,7 +278,7 @@ ${styleInstruction}
 - 类型：${coreTrick.trickType}
 - 手法：${coreTrick.method}
 - 动机：${coreTrick.motive}
-- 证据链：${coreTrick.evidenceChain.join(' → ')}
+- 证据链：${(coreTrick.evidenceChain || []).join(' → ')}
 
 【游戏结构概览】
 序幕：${gameStructure.prologue.backgroundText.substring(0, 200)}...
@@ -340,7 +340,7 @@ ${styleInstruction}
 
 【核心诡计概览】
 - 类型：${coreTrick.trickType}
-- 证据链：${coreTrick.evidenceChain.join(' → ')}
+- 证据链：${(coreTrick.evidenceChain || []).join(' → ')}
 
 【游戏结构概览】
 序幕：${gameStructure.prologue.backgroundText.substring(0, 200)}...
@@ -428,7 +428,7 @@ ${styleInstruction}
 - 类型：${coreTrick.trickType}
 - 手法：${coreTrick.method}
 - 动机：${coreTrick.motive}
-- 证据链：${coreTrick.evidenceChain.join(' → ')}
+- 证据链：${(coreTrick.evidenceChain || []).join(' → ')}
 
 【游戏结构】
 第一幕：${gameStructure.act1.narrative.substring(0, 200)}...

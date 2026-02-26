@@ -219,13 +219,13 @@ export class Stage2FactionBattle implements GameplayStageInterface {
         location: input.worldview.location,
         characterList,
         method: input.coreTrick.method,
-        evidenceChain: input.coreTrick.evidenceChain.join('、'),
+        evidenceChain: (input.coreTrick.evidenceChain || []).join('、'),
         murdererName,
       },
     });
 
     // 确保最后一道题是分支题
-    if (result.choiceQuestions.length > 0) {
+    if (result.choiceQuestions && result.choiceQuestions.length > 0) {
       result.choiceQuestions[result.choiceQuestions.length - 1].isBranchingQuestion = true;
     }
 
@@ -240,7 +240,7 @@ export class Stage2FactionBattle implements GameplayStageInterface {
    */
   private async generateAct2(input: Stage2Input, act1: Act): Promise<BranchedAct> {
     // 获取第一幕的分支题
-    const branchingQuestion = act1.choiceQuestions.find((q) => q.isBranchingQuestion);
+    const branchingQuestion = act1.choiceQuestions?.find((q) => q.isBranchingQuestion);
     if (!branchingQuestion) {
       throw new Error('Act 1 must have a branching question');
     }
@@ -523,7 +523,7 @@ export class Stage2FactionBattle implements GameplayStageInterface {
         location: input.worldview.location,
         characterList,
         method: input.coreTrick.method,
-        evidenceChain: input.coreTrick.evidenceChain.join('、'),
+        evidenceChain: (input.coreTrick.evidenceChain || []).join('、'),
         murdererName,
         branchConditionDesc,
         branchId,
@@ -629,7 +629,7 @@ export class Stage2FactionBattle implements GameplayStageInterface {
       variables: {
         method: input.coreTrick.method,
         motive: input.coreTrick.motive,
-        evidenceChain: input.coreTrick.evidenceChain.join('、'),
+        evidenceChain: (input.coreTrick.evidenceChain || []).join('、'),
         murdererName,
         innocentNames: innocentNames.join('、'),
         act1Summary,

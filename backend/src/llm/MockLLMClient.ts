@@ -42,34 +42,56 @@ export class MockLLMClient implements LLMClient {
    */
   private generateMockResponse(prompt: string): string {
     // Detect what type of generation is being requested
-    if (prompt.includes('生成 {{count}} 个独特的角色') || prompt.includes('角色生成')) {
-      return this.generateMockCharacters();
-    }
+    // Order matters! More specific checks first
     
-    if (prompt.includes('世界观') && prompt.includes('era')) {
-      return this.generateMockWorldview();
-    }
-    
-    if (prompt.includes('核心诡计') || prompt.includes('诡计类型')) {
-      return this.generateMockCoreTrick();
-    }
-    
-    if (prompt.includes('序幕') || prompt.includes('backgroundText')) {
-      return this.generateMockPrologue();
-    }
-    
-    if (prompt.includes('第一幕') && prompt.includes('choiceQuestions')) {
+    // Stage 2 & 3 content
+    if (prompt.includes('第一幕设计专家') || prompt.includes('第一幕内容')) {
       return this.generateMockAct1();
     }
     
-    if (prompt.includes('分支') && prompt.includes('act2') || prompt.includes('第二幕')) {
+    if (prompt.includes('分支剧情设计专家') && prompt.includes('第2幕')) {
       return this.generateMockBranch(2);
     }
     
-    if (prompt.includes('分支') && prompt.includes('act3') || prompt.includes('第三幕')) {
+    if (prompt.includes('分支剧情设计专家') && prompt.includes('第3幕')) {
       return this.generateMockBranch(3);
     }
     
+    if (prompt.includes('序幕设计专家') || prompt.includes('游戏序幕')) {
+      return this.generateMockPrologue();
+    }
+    
+    // Stage 1 content
+    if (prompt.includes('角色生成专家')) {
+      return this.generateMockCharacters();
+    }
+    
+    if (prompt.includes('世界观设计专家')) {
+      return this.generateMockWorldview();
+    }
+    
+    if (prompt.includes('诡计设计专家')) {
+      return this.generateMockCoreTrick();
+    }
+    
+    // Stage 3 content
+    if (prompt.includes('DM 手册') || prompt.includes('fullTimeline')) {
+      return this.generateMockDMManual();
+    }
+    
+    if (prompt.includes('凶手') && prompt.includes('fullCrimeAccount')) {
+      return this.generateMockMurdererManual();
+    }
+    
+    if (prompt.includes('好人') && prompt.includes('backgroundStory')) {
+      return this.generateMockInnocentManual();
+    }
+    
+    if (prompt.includes('线索卡') || prompt.includes('clueId')) {
+      return this.generateMockClueCards();
+    }
+    
+    // Fallback patterns
     if (prompt.includes('结局') || prompt.includes('ending')) {
       return this.generateMockEnding();
     }
@@ -271,6 +293,28 @@ export class MockLLMClient implements LLMClient {
     return JSON.stringify({
       fullTimeline: '案发前一天：受害者发现秘密。案发当晚：凶手实施计划。案发次日：真相逐渐浮出水面。',
       prologueText: '海风轻拂，别墅内灯火通明。四位老友相聚于此，本应是一场愉快的重聚。',
+      allBranches: [
+        {
+          actNumber: 2,
+          branchId: 'act2-branch-1',
+          narrative: '第二幕分支1：调查深入，新的线索浮出水面。',
+        },
+        {
+          actNumber: 2,
+          branchId: 'act2-branch-2',
+          narrative: '第二幕分支2：另一条调查路线展开。',
+        },
+        {
+          actNumber: 3,
+          branchId: 'act3-branch-1',
+          narrative: '第三幕分支1：真相即将揭晓。',
+        },
+        {
+          actNumber: 3,
+          branchId: 'act3-branch-2',
+          narrative: '第三幕分支2：另一个可能的真相。',
+        },
+      ],
       allClues: [
         {
           clueId: 'clue-1',
@@ -283,8 +327,41 @@ export class MockLLMClient implements LLMClient {
           relatedCharacters: ['char-2'],
         },
       ],
+      questionAnswers: [
+        {
+          questionId: 'act1-q1',
+          correctAnswer: '打开的保险箱',
+          explanation: '保险箱被打开说明凶手知道密码。',
+        },
+        {
+          questionId: 'act1-q2',
+          correctAnswer: '李静',
+          explanation: '根据时间线，李静是最后一个离开书房的人。',
+        },
+      ],
+      finalVoteAnswer: '王浩',
+      allEndings: [
+        {
+          endingId: 'ending-1',
+          endingType: 'Innocents_Win',
+          triggerPath: '正确推理路径',
+          narrativeText: '真相大白，凶手被绳之以法。',
+        },
+        {
+          endingId: 'ending-2',
+          endingType: 'Murderer_Escapes',
+          triggerPath: '错误推理路径',
+          narrativeText: '凶手成功逃脱，案件成为悬案。',
+        },
+      ],
       hostingGuide: 'DM应该在每一幕开始时朗读剧情，引导玩家讨论，根据投票结果决定分支走向。',
-      suggestedGameplay: '建议每幕讨论时间15分钟，投票后公布结果并进入下一幕。',
+      scoringRules: '每道选择题1分，最终投票正确5分，总分根据各幕得分累加。',
+      maxScorePerAct: {
+        act1: 3,
+        act2: 2,
+        act3: 2,
+        finalVote: 5,
+      },
     });
   }
 

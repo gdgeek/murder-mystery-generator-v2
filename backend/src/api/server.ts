@@ -1,8 +1,6 @@
 import express, { Express, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
-import { pipelineRouter } from './routes/pipeline';
-import { charactersRouter } from './routes/characters';
-import { scriptsRouter } from './routes/scripts';
+import { DatabaseConnection } from '../db/Database';
 
 /**
  * Express 应用入口
@@ -42,7 +40,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 });
 
 // ============================================================================
-// 路由注册
+// 路由注册（延迟加载）
 // ============================================================================
 
 // 健康检查端点
@@ -54,19 +52,31 @@ app.get('/health', (_req: Request, res: Response) => {
   });
 });
 
-// API 路由
-app.use('/api/pipeline', pipelineRouter);
-app.use('/api/characters', charactersRouter);
-app.use('/api/scripts', scriptsRouter);
+// API 路由 - 延迟导入以确保数据库已初始化
+let routesInitialized = false;
 
-// 404 处理
-app.use((req: Request, res: Response) => {
-  res.status(404).json({
-    error: 'Not Found',
-    code: 'NOT_FOUND',
-    path: req.path,
+const initializeRoutes = async () => {
+  if (routesInitialized) return;
+  
+  const { pipelineRouter } = await import('./routes/pipeline');
+  const { charactersRouter } = await import('./routes/characters');
+  const { scriptsRouter } = await import('./routes/scripts');
+  
+  app.use('/api/pipeline', pipelineRouter);
+  app.use('/api/characters', charactersRouter);
+  app.use('/api/scripts', scriptsRouter);
+  
+  // 404 处理 - 必须在路由注册之后
+  app.use((req: Request, res: Response) => {
+    res.status(404).json({
+      error: 'Not Found',
+      code: 'NOT_FOUND',
+      path: req.path,
+    });
   });
-});
+  
+  routesInitialized = true;
+};
 
 // ============================================================================
 // 统一错误处理中间件
@@ -116,11 +126,34 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 // 启动服务器
 // ============================================================================
 
+async function startServer() {
+  try {
+    // 初始化数据库连接
+    console.log('Initializing database connections...');
+    await DatabaseConnection.initFromEnv();
+    console.log('Database connections initialized');
+
+    // 初始化路由
+    console.log('Initializing routes...');
+    await initializeRoutes();
+    console.log('Routes initialized');
+
+    // 启动服务器
+    if (process.env.NODE_ENV !== 'test') {
+      app.listen(PORT, () => {
+        console.log(`Server is running on port ${PORT}`);
+        console.log(`Health check: http://localhost:${PORT}/health`);
+      });
+    }
+  } catch (error) {
+    console.error('Failed to start server:', error);
+    process.exit(1);
+  }
+}
+
+// 启动服务器
 if (process.env.NODE_ENV !== 'test') {
-  app.listen(PORT, () => {
-    console.log(`Server is running on port ${PORT}`);
-    console.log(`Health check: http://localhost:${PORT}/health`);
-  });
+  startServer();
 }
 
 export { app };

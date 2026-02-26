@@ -1,6 +1,6 @@
 import type { Pool, RowDataPacket } from 'mysql2/promise';
-import { DatabaseConnection } from './Database.js';
-import type { CharacterRecord, CharacterExperience, MBTIType } from '../types/index.js';
+import { DatabaseConnection } from './Database';
+import type { CharacterRecord, CharacterExperience, MBTIType } from '../types/index';
 
 /**
  * 角色筛选条件
@@ -99,6 +99,9 @@ export class CharacterRepository {
         mbti = VALUES(mbti)
     `;
 
+    // 转换 ISO 8601 日期为 MySQL DATETIME 格式
+    const createdAt = new Date(character.createdAt).toISOString().slice(0, 19).replace('T', ' ');
+
     await this.pool.execute(query, [
       character.characterId,
       character.name,
@@ -107,7 +110,7 @@ export class CharacterRepository {
       character.personality,
       character.appearance,
       character.mbti,
-      character.createdAt,
+      createdAt,
     ]);
 
     // 更新缓存
@@ -281,6 +284,9 @@ export class CharacterRepository {
       ) VALUES (?, ?, ?, ?, ?, ?, ?)
     `;
 
+    // 转换 ISO 8601 日期为 MySQL DATETIME 格式
+    const createdAt = new Date(experience.createdAt).toISOString().slice(0, 19).replace('T', ' ');
+
     await this.pool.execute(query, [
       experience.experienceId,
       experience.characterId,
@@ -288,7 +294,7 @@ export class CharacterRepository {
       experience.faction,
       experience.informationFragments ? JSON.stringify(experience.informationFragments) : null,
       experience.deceptionStrategies ? JSON.stringify(experience.deceptionStrategies) : null,
-      experience.createdAt,
+      createdAt,
     ]);
   }
 
